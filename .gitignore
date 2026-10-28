@@ -1,0 +1,42 @@
+# Dependencies & Virtual Environments
+.venv/
+venv/
+env/
+ENV/
+node_modules/
+backend_node/node_modules/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+**/build/
+build/
+
+# Android / iOS build artifacts & binaries
+*.apk
+*.aab
+*.ipa
+
+# IDE & OS files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+*.log
+
+# Environment files
+.env
+.env.local
+.env.*.local
