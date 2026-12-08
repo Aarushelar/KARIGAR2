@@ -126,6 +126,39 @@ const db = {
   chat_messages: [
     { id: 'msg_1', site_id: 'site_1', sender_id: 'user_supervisor_1', message_type: 'audio', content: 'Aaj 6 mistri, 4 helper aaye. 20 bag cement aaya aur Raju ko 800 diya.', ai_processed: true, synced: true, created_at: new Date().toISOString() },
     { id: 'msg_2', site_id: 'site_1', sender_id: 'user_contractor_1', message_type: 'system', content: '✅ Logged for Green Villa (Site A):\n• 6 Mistri attendance\n• 4 Helper attendance\n• 20 bags cement received\n• ₹800 paid to Raju\n\nAnything else?', ai_processed: true, synced: true, created_at: new Date().toISOString() }
+  ],
+  workers: [
+    { id: 'worker_1', name: 'Rajesh Sharma', phone: '+919811223344', assigned_site_id: 'site_1', skill_category: 'mistri', wage_rate: 900, standard_working_hours: 8, has_smartphone: true },
+    { id: 'worker_2', name: 'Sunil Verma', phone: '+919822334455', assigned_site_id: 'site_1', skill_category: 'helper', wage_rate: 600, standard_working_hours: 8, has_smartphone: true },
+    { id: 'worker_3', name: 'Manoj Kumar', phone: '+919833445566', assigned_site_id: 'site_1', skill_category: 'mason', wage_rate: 850, standard_working_hours: 8, has_smartphone: true },
+    { id: 'worker_4', name: 'Ramesh Yadav', phone: '+919844556677', assigned_site_id: 'site_1', skill_category: 'bar_bender', wage_rate: 800, standard_working_hours: 8, has_smartphone: false },
+    { id: 'worker_5', name: 'Dinesh Patil', phone: '+919855667788', assigned_site_id: 'site_1', skill_category: 'carpenter', wage_rate: 850, standard_working_hours: 8, has_smartphone: true }
+  ],
+  worker_attendance: [
+    { id: 'att_1', worker_id: 'worker_1', worker_name: 'Rajesh Sharma', site_id: 'site_1', date: new Date().toISOString().split('T')[0], check_in_time: '09:00 AM', check_out_time: '06:00 PM', net_working_hours: 8, status: 'Present', verification_method: 'gps_geofence' }
+  ],
+  tankers: [
+    { id: 'tanker_1', site_id: 'site_1', supplier_name: 'Om Sai Water Suppliers', vehicle_number: 'MH-14-BW-4521', expected_litres: 10000, confirmed_litres: 7500, discrepancy_litres: 2500, route_deviation_detected: true, status: 'Potential Discrepancy', created_at: new Date().toISOString() }
+  ],
+  discrepancies: [
+    { id: 'disc_1', site_id: 'site_1', item: 'water_tanker', title: 'Water Delivery Discrepancy Detected', description: 'Expected quantity: 10,000L. Confirmed: 7,500L. Difference: 2,500L. Driver stop deviation detected outside site. Please verify delivery record.', severity: 'high', status: 'Requires Verification', created_at: new Date().toISOString() }
+  ],
+  work_done_today: [
+    {
+      id: 'wdt_1',
+      site_id: 'site_1',
+      date: new Date().toISOString().split('T')[0],
+      time: '04:30 PM',
+      image_url: 'https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?auto=format&fit=crop&w=600&q=80',
+      activity: 'Ground Floor Slab Reinforcement & Shuttering',
+      completion_percent: 42,
+      visible_materials: ['TMT 500D Steel', 'M25 Concrete', 'Shuttering Plywood'],
+      quality_score: 'Excellent (94%)',
+      simple_summary: 'Slab reinforcement steel tied according to structural drawings. Shuttering checked and aligned.',
+      supervisor_notes: 'Casting planned for tomorrow 9 AM with 6 masons.',
+      verified: true,
+      created_at: new Date().toISOString()
+    }
   ]
 };
 
@@ -719,6 +752,158 @@ app.get('/digest/daily', (req, res) => {
   };
 
   return res.json(notification);
+});
+
+// ----------------------------------------------------
+// 16. AI LABOUR ATTENDANCE (GPS & GEOFENCING)
+// ----------------------------------------------------
+app.get('/api/sites/:siteId/workers', (req, res) => {
+  const { siteId } = req.params;
+  const siteWorkers = db.workers.filter(w => w.assigned_site_id === siteId);
+  return res.json(siteWorkers.length > 0 ? siteWorkers : db.workers);
+});
+
+app.post('/api/sites/:siteId/workers/attendance', (req, res) => {
+  const { siteId } = req.params;
+  const record = {
+    id: `att_${Date.now()}`,
+    site_id: siteId,
+    ...req.body,
+    created_at: new Date().toISOString()
+  };
+  db.worker_attendance.push(record);
+  return res.status(201).json(record);
+});
+
+// ----------------------------------------------------
+// 17. WATER TANKER & MATERIAL RECONCILIATION ANOMALIES
+// ----------------------------------------------------
+app.get('/api/sites/:siteId/tankers', (req, res) => {
+  const { siteId } = req.params;
+  const tankers = db.tankers.filter(t => t.site_id === siteId);
+  return res.json(tankers);
+});
+
+app.post('/api/sites/:siteId/tankers', (req, res) => {
+  const { siteId } = req.params;
+  const { supplier_name, vehicle_number, expected_litres, confirmed_litres, driver_gps_deviated } = req.body;
+  const discrepancy = (expected_litres || 10000) - (confirmed_litres || 7500);
+
+  const tanker = {
+    id: `tanker_${Date.now()}`,
+    site_id: siteId,
+    supplier_name: supplier_name || 'Om Sai Water Suppliers',
+    vehicle_number: vehicle_number || 'MH-14-BW-4521',
+    expected_litres: expected_litres || 10000,
+    confirmed_litres: confirmed_litres || 7500,
+    discrepancy_litres: discrepancy > 0 ? discrepancy : 0,
+    driver_gps_deviated: !!driver_gps_deviated,
+    status: discrepancy > 50 ? 'Potential Discrepancy' : 'Verified',
+    created_at: new Date().toISOString()
+  };
+  db.tankers.push(tanker);
+
+  if (discrepancy > 50) {
+    db.discrepancies.push({
+      id: `disc_${Date.now()}`,
+      site_id: siteId,
+      item: 'water_tanker',
+      title: 'Water Delivery Discrepancy Detected',
+      description: `Expected quantity: ${tanker.expected_litres}L. Confirmed: ${tanker.confirmed_litres}L. Difference: ${tanker.discrepancy_litres}L. Possible material loss. Please verify delivery record.`,
+      severity: 'high',
+      status: 'Requires Verification',
+      created_at: new Date().toISOString()
+    });
+  }
+
+  return res.status(201).json(tanker);
+});
+
+app.get('/api/sites/:siteId/discrepancies', (req, res) => {
+  const { siteId } = req.params;
+  const list = db.discrepancies.filter(d => d.site_id === siteId);
+  return res.json(list);
+});
+
+// ----------------------------------------------------
+// 18. WORK DONE TODAY (Visual Progress Log & Analysis)
+// ----------------------------------------------------
+app.get('/api/sites/:siteId/work-done-today', (req, res) => {
+  const { siteId } = req.params;
+  const list = db.work_done_today.filter(w => w.site_id === siteId);
+  return res.json(list);
+});
+
+app.post('/api/sites/:siteId/work-done-today', (req, res) => {
+  const { siteId } = req.params;
+  const item = {
+    id: req.body.id || `wdt_${Date.now()}`,
+    site_id: siteId,
+    date: req.body.date || new Date().toISOString().split('T')[0],
+    time: req.body.time || '04:30 PM',
+    image_url: req.body.image_url || 'https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?auto=format&fit=crop&w=600&q=80',
+    activity: req.body.activity || 'Site Construction Work',
+    completion_percent: req.body.completion_percent || 40,
+    visible_materials: req.body.visible_materials || ['Cement', 'Steel'],
+    quality_score: req.body.quality_score || 'Good (88%)',
+    simple_summary: req.body.simple_summary || 'Work recorded on site.',
+    supervisor_notes: req.body.supervisor_notes || '',
+    verified: req.body.verified !== undefined ? req.body.verified : true,
+    created_at: new Date().toISOString()
+  };
+  db.work_done_today.unshift(item);
+  return res.status(201).json(item);
+});
+
+// ----------------------------------------------------
+// 19. TENDER & CONTRACT PASSING PROCEDURES
+// ----------------------------------------------------
+app.get('/api/tender-procedures', (req, res) => {
+  const budget = Number(req.query.budget) || 6500000;
+  return res.json({
+    tender_title: 'Standard Indian Construction Tender Procedure (CPWD / PWD / Private)',
+    estimated_cost: budget,
+    emd_amount: budget * 0.02,
+    security_deposit_pbg: budget * 0.05,
+    phases: [
+      {
+        step: 1,
+        title: 'Tender Scrutiny & BOQ Rate Analysis',
+        phase: 'Pre-Bidding',
+        tips_to_pass: 'Ensure past work completion certificates match the exact BOQ nature.'
+      },
+      {
+        step: 2,
+        title: 'Bid Submission & EMD Clearance',
+        phase: 'Bidding',
+        tips_to_pass: 'Scanned credential documents must be clean 200 DPI PDFs. Check Cover 1 thoroughly.'
+      },
+      {
+        step: 3,
+        title: 'Tender Award & Contract Agreement (LoA)',
+        phase: 'Award',
+        tips_to_pass: 'Furnish PBG within 15 days of LoA receipt from a Nationalized Bank.'
+      },
+      {
+        step: 4,
+        title: 'Site Handover & Mobilization',
+        phase: 'Mobilization',
+        tips_to_pass: 'Record Hindrance Register from Day 1 to claim non-penalty extensions.'
+      },
+      {
+        step: 5,
+        title: 'Work Execution, Measurement Book (MB) & RA Billing',
+        phase: 'Execution & Billing',
+        tips_to_pass: 'Submit digitized RA Bills supported by concrete cube compressive test reports.'
+      },
+      {
+        step: 6,
+        title: 'Completion, Final Bill & Defect Liability Period (DLP)',
+        phase: 'Handover & Retention',
+        tips_to_pass: 'Perform joint inspection 15 days prior to final billing to resolve minor defects.'
+      }
+    ]
+  });
 });
 
 // Start Server

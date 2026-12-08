@@ -9,6 +9,7 @@ import 'services/supabase_config.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/supervisor/supervisor_home_screen.dart';
 import 'screens/contractor/contractor_dashboard_screen.dart';
+import 'screens/chatgpt/chatgpt_site_manager_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -101,11 +102,7 @@ class RoleRouter extends StatelessWidget {
       return const LoginScreen();
     }
 
-    switch (user.role) {
-      case UserRole.contractor:
-        return const ContractorDashboardScreen();
-      case UserRole.supervisor:
-        return const SupervisorHomeScreen();
-    }
+    // Modern ChatGPT-style Chat UI as the primary interface for both Supervisor and Contractor
+    return const ChatGptSiteManagerScreen();
   }
 }

@@ -19,32 +19,35 @@ Micro and small construction contractors in India manage multiple residential, c
 
 ```mermaid
 flowchart TD
-    subgraph MobileApp["Flutter 3.x Cross-Platform App"]
+    subgraph MobileApp["Flutter 3.x ChatGPT-Inspired UI"]
         direction TB
-        SupUI["Supervisor: WhatsApp Chat UI (#25D366)"]
-        ConUI["Contractor: Dashboard & Analytics (#1E40AF)"]
-        CliUI["Client: Read-Only Progress Portal"]
+        ChatUI["ChatGPT-Style Primary AI Interface"]
+        Taskbar["Site Taskbar: Overview | Tasks | Progress | Materials | Labour | Expenses | Reports | Photos | Discrepancies"]
+        SideDrawer["Site History Taskbar & Search Drawer"]
         LocalDB[("Local SQLite Database (Offline-First)")]
         SyncQ["Sync Queue Manager"]
-        Geo["GPS Geofencing (150m Radius)"]
+        Geo["Smartphone GPS & Geofencing (100m Radius, 0 Hardware)"]
+        VisionAI["Edge Vision: Bill OCR + Group Photo Attendance"]
         
-        SupUI --> LocalDB
-        ConUI --> LocalDB
-        CliUI --> LocalDB
+        ChatUI --> Taskbar
+        ChatUI --> LocalDB
+        SideDrawer --> ChatUI
         LocalDB --> SyncQ
+        Geo --> LocalDB
+        VisionAI --> LocalDB
     end
 
     subgraph BackendServices["Backend Services"]
         NodeAPI["Node.js Express REST API (:3000)"]
         PyAI["Python FastAPI AI Service (:8000)"]
-        PGDB[("PostgreSQL 16 Relational DB")]
+        PGDB[("PostgreSQL 16 Relational DB / Supabase")]
         
         NodeAPI --> PGDB
         NodeAPI --> PyAI
     end
 
     SyncQ -- "Batch Sync (POST /sync/batch)" --> NodeAPI
-    SupUI -- "Voice Audio / Transcript" --> PyAI
+    ChatUI -- "Voice Audio / Multimodal Payloads" --> PyAI
 ```
 
 | Layer | Technology | Purpose & Rationale |
@@ -331,10 +334,84 @@ docker compose up --build
 | `GET` | `/reports/weekly/:siteId` | Weekly report data for PDF generation |
 | `GET` | `/reports/monthly/:siteId` | Monthly report data for PDF generation |
 | `GET` | `/digest/daily` | Simulates daily 8 PM push notification digest |
+| `POST` | `/ai/bill-ocr` | Multimodal Vision & OCR endpoint for paper challan and material bills |
+| `POST` | `/ai/progress-vision` | Inspects site progress images for rebar, concrete, quality, safety, and updates % |
+| `POST` | `/ai/tanker-discrepancy` | Evaluates water tanker delivery against expected volume and route checkpoints |
+| `POST` | `/ai/group-photo-attendance` | Computer Vision face / worker count detection on site group photo (0 Hardware) |
 
 ---
 
-## ✅ 11. Acceptance Criteria Verification
+## 🌟 11. ChatGPT-Style UI & Hardware-Free Smart Systems
+
+### 💬 11.1 ChatGPT-Style Primary AI Interface & History Taskbar
+- **Design Philosophy:** Minimalist, clean, white/slate aesthetic inspired by ChatGPT (white background, light slate drawer, dark text, subtle `#1E40AF` blue accent, rounded message input).
+- **Site History Taskbar / Drawer:** 
+  - `+ New Chat / Project` prominent button.
+  - Search history bar.
+  - **Site History:** Lists all project sites (e.g. *Wakad Residential Project*, *Green Villa*, *Galaxy Heights*) with active indicators and traffic-light health badges.
+  - Role switcher (Supervisor ⇄ Constructor) and user profile footer.
+- **Site Taskbar:** Horizontal scrollable tabs accessible at the top of any site context:
+  `💬 Chat` | `📊 Overview` | `📋 Tasks` | `📈 Progress` | `🧱 Materials` | `👷 Labour & GPS` | `💰 Expenses & Bills` | `📄 Reports` | `🖼️ Site Photos` | `🚨 Discrepancy Alerts`
+  - Conversational input in chat immediately auto-updates all taskbar views in real time!
+
+---
+
+### 🏪 11.2 Natural Language Project Planning & Cheapest Store Comparison
+- **Conversational Initiation:** Supervisor enters: *"I want to create a residential construction project in Wakad"*.
+- **Autonomous Setup:** Creates the site, configures a 100m geofence, and outputs:
+  - 🏗️ 9-Phase Construction Schedule (Foundation, Columns, Slab, Brickwork, Plaster, Flooring, MEP, Painting, Handover).
+  - 🧱 Overall Material Estimation (Cement, TMT Steel, Sand, Bricks, Aggregate).
+  - 🏪 **Cheapest Store Comparison (Wakad/Pune Area):**
+    - **Cement:** *UltraTech Building Solutions Depot, Wakad* @ **₹355/bag** *(Cheapest — Saves ₹25/bag vs market!)*
+    - **TMT Steel:** *Tata Tiscon Central Yard, Tathawade* @ **₹62.50/kg** *(Fe550D Best Rate)*
+    - **Bricks & Sand:** *Balaji Sand & Bricks Traders, Wakad* @ **₹8.20/brick**
+  - ⏱️ Duration (280 Days) and Budget Allocation (₹65.0 Lakhs).
+
+---
+
+### 👷 11.3 AI-Based Labour Attendance (GPS & Geofencing + Group Photo, 0 Hardware)
+- **Zero Hardware Constraint:** **No RFID, No Biometrics, No CCTV, No IoT attendance devices, No physical machines.**
+- **Smartphone GPS & Geofencing Logic:**
+  - Configurable site geofence (100m radius).
+  - When worker enters geofence: Detects arrival timestamp $\rightarrow$ marks *"Location Verified — Pending Check-in"* $\rightarrow$ marks *"Present"* on check-in confirmation.
+  - Compares: `Worker Location` + `Supervisor Location` + `Site Coordinates`.
+  - Calculates: Check-in, Check-out, Break duration (60m), Net working hours, and Overtime.
+  - Transparent & privacy-respecting: Tracks only during configured shift hours. Supports supervisor-assisted attendance for workers without smartphones.
+- **Group Photo AI Attendance Verification:**
+  - Supervisor takes a team group photo at start of shift.
+  - Edge multimodal computer vision detects worker count and faces, cross-references assigned site workers, and records attendance with photo timestamp proof.
+
+---
+
+### 🚨 11.4 Material Theft, Misuse & Water Tanker Discrepancy Detection
+- **Inventory Reconciliation Formula:**
+  $$\text{Expected Remaining Stock} = \text{Opening Stock} + \text{Material Received} - \text{Material Issued/Consumed} - \text{Recorded Returns or Adjustments}$$
+- **Water Tanker Monitoring & Anomaly Detection:**
+  - Tanker supplier & vehicle registered (e.g. *Om Sai Water Supplies, MH-14-BW-4521*).
+  - Expected quantity: **10,000 Litres**.
+  - Driver mobile GPS checkpoint arrival verified.
+  - Supervisor records delivered volume: **7,500 Litres**.
+  - Karigar AI detects unexplained **2,500 Litre discrepancy** and flags route stop deviations:
+    > *"Water delivery discrepancy detected. Expected quantity: 10,000 litres. Confirmed quantity: 7,500 litres. Difference: 2,500 litres. Possible material loss. Please verify the delivery record with the supplier."*
+  - Uses polite, non-accusatory terminology: *"Potential discrepancy"*, *"Unusual activity"*, *"Requires verification"*, *"Possible material loss"*.
+
+---
+
+### 🧾 11.5 Paper Bill / Challan Slip AI OCR & Auto-Stocking
+- Supervisor snaps a photo of a manual paper challan or supplier receipt.
+- AI OCR extracts: Supplier Name, Invoice No., Date, Line Items, Quantities, Unit Rates, Tax, and Grand Total.
+- Automatically adds items into site inventory stock and creates expense records without manual form filling.
+
+---
+
+### 📸 11.6 AI Construction Progress Computer Vision & Visual Concepts
+- Supervisor uploads site progress photos (e.g., slab casting, column rebar, brick masonry).
+- AI detects visible construction activity, visible materials, checks quality (cover block spacing, prop verticality), and estimates completion percentage.
+- Supports architectural visual concept requests, clearly watermarked as *"⚠️ [AI-GENERATED CONCEPT]: Never treat generated images as real construction progress evidence"*.
+
+---
+
+## ✅ 12. Acceptance Criteria Verification
 
 - [x] **Supervisor phone OTP login** (+91 number with fast OTP verification)
 - [x] **Auto GPS geofence detection** (automatically selects site within 150m)

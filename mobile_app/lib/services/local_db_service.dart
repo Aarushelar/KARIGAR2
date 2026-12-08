@@ -724,6 +724,96 @@ class LocalDbService {
       )
     ''');
 
+    // 7. Worker Profiles table (No RFID / Biometrics - pure GPS/Geofence + Profile)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS worker_profiles (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        assigned_site_id TEXT NOT NULL,
+        assigned_task TEXT DEFAULT 'General Work',
+        skill_category TEXT NOT NULL,
+        wage_rate REAL DEFAULT 600.0,
+        standard_working_hours REAL DEFAULT 8.0,
+        has_smartphone INTEGER DEFAULT 1,
+        photo_url TEXT
+      )
+    ''');
+
+    // 8. Worker Attendance Records table (GPS Geofence + Group Photo Proof)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS worker_attendance_records (
+        id TEXT PRIMARY KEY,
+        worker_id TEXT NOT NULL,
+        worker_name TEXT NOT NULL,
+        site_id TEXT NOT NULL,
+        date TEXT NOT NULL,
+        check_in_time TEXT NOT NULL,
+        check_out_time TEXT,
+        break_duration_minutes INTEGER DEFAULT 60,
+        net_working_hours REAL DEFAULT 8.0,
+        overtime_hours REAL DEFAULT 0.0,
+        status TEXT DEFAULT 'Present',
+        verification_method TEXT DEFAULT 'gps_geofence',
+        geofence_distance_metres REAL DEFAULT 25.0,
+        photo_url TEXT,
+        supervisor_notes TEXT,
+        synced INTEGER DEFAULT 0
+      )
+    ''');
+
+    // 9. Water Tanker Deliveries table (Theft / Loss Discrepancy Detection)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS water_tanker_deliveries (
+        id TEXT PRIMARY KEY,
+        site_id TEXT NOT NULL,
+        supplier_name TEXT NOT NULL,
+        vehicle_number TEXT NOT NULL,
+        expected_quantity_litres REAL NOT NULL,
+        confirmed_quantity_litres REAL NOT NULL,
+        discrepancy_litres REAL NOT NULL,
+        delivery_time TEXT NOT NULL,
+        route_deviation_detected INTEGER DEFAULT 0,
+        status TEXT DEFAULT 'Potential Discrepancy',
+        supervisor_notes TEXT,
+        created_at TEXT
+      )
+    ''');
+
+    // 10. Material Reconciliation Alerts table
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS material_reconciliation_alerts (
+        id TEXT PRIMARY KEY,
+        site_id TEXT NOT NULL,
+        item TEXT NOT NULL,
+        alert_type TEXT NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        severity TEXT DEFAULT 'high',
+        status TEXT DEFAULT 'Requires Verification',
+        created_at TEXT
+      )
+    ''');
+
+    // 11. Work Done Today (Automatic Site Photo & Visual Log)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS work_done_today (
+        id TEXT PRIMARY KEY,
+        site_id TEXT NOT NULL,
+        date TEXT NOT NULL,
+        time TEXT NOT NULL,
+        image_url TEXT NOT NULL,
+        activity TEXT NOT NULL,
+        completion_percent INTEGER DEFAULT 50,
+        visible_materials TEXT,
+        quality_score TEXT DEFAULT 'Good (88%)',
+        simple_summary TEXT,
+        supervisor_notes TEXT,
+        verified INTEGER DEFAULT 1,
+        created_at TEXT
+      )
+    ''');
+
     // Seed Stage Templates if empty
     final tplCheck = await db.rawQuery('SELECT COUNT(*) as cnt FROM stage_templates');
     final tplCount = tplCheck.isNotEmpty ? (tplCheck.first['cnt'] as int? ?? 0) : 0;
@@ -743,6 +833,27 @@ class LocalDbService {
     final tasksCount = tasksCheck.isNotEmpty ? (tasksCheck.first['cnt'] as int? ?? 0) : 0;
     if (tasksCount == 0) {
       await _seedDefaultTasks(db);
+    }
+
+    // Seed Worker Profiles & Attendance if empty
+    final workerCheck = await db.rawQuery('SELECT COUNT(*) as cnt FROM worker_profiles');
+    final workerCount = workerCheck.isNotEmpty ? (workerCheck.first['cnt'] as int? ?? 0) : 0;
+    if (workerCount == 0) {
+      await _seedWorkerProfilesAndAttendance(db);
+    }
+
+    // Seed Water Tanker & Discrepancies if empty
+    final tankerCheck = await db.rawQuery('SELECT COUNT(*) as cnt FROM water_tanker_deliveries');
+    final tankerCount = tankerCheck.isNotEmpty ? (tankerCheck.first['cnt'] as int? ?? 0) : 0;
+    if (tankerCount == 0) {
+      await _seedWaterTankerAndAlerts(db);
+    }
+
+    // Seed Work Done Today if empty
+    final workCheck = await db.rawQuery('SELECT COUNT(*) as cnt FROM work_done_today');
+    final workCount = workCheck.isNotEmpty ? (workCheck.first['cnt'] as int? ?? 0) : 0;
+    if (workCount == 0) {
+      await _seedWorkDoneToday(db);
     }
   }
 
@@ -986,6 +1097,268 @@ class LocalDbService {
       }, conflictAlgorithm: ConflictAlgorithm.replace);
 
       currentStart = currentEnd.add(const Duration(days: 1));
+    }
+  }
+
+  Future<void> _seedWorkerProfilesAndAttendance(Database db) async {
+    final now = DateTime.now().toIso8601String().split('T')[0];
+
+    final workers = [
+      {
+        'id': 'worker_1',
+        'name': 'Rajesh Sharma',
+        'phone': '+919811223344',
+        'assigned_site_id': 'site_1',
+        'assigned_task': 'Slab Reinforcement & Shuttering',
+        'skill_category': 'mistri',
+        'wage_rate': 900.0,
+        'standard_working_hours': 8.0,
+        'has_smartphone': 1,
+        'photo_url': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+      },
+      {
+        'id': 'worker_2',
+        'name': 'Sunil Verma',
+        'phone': '+919822334455',
+        'assigned_site_id': 'site_1',
+        'assigned_task': 'Concrete Mixing & Material Carrying',
+        'skill_category': 'helper',
+        'wage_rate': 600.0,
+        'standard_working_hours': 8.0,
+        'has_smartphone': 1,
+        'photo_url': 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80',
+      },
+      {
+        'id': 'worker_3',
+        'name': 'Manoj Kumar',
+        'phone': '+919833445566',
+        'assigned_site_id': 'site_1',
+        'assigned_task': 'Brick Masonry Alignment',
+        'skill_category': 'mason',
+        'wage_rate': 850.0,
+        'standard_working_hours': 8.0,
+        'has_smartphone': 1,
+        'photo_url': 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=200&q=80',
+      },
+      {
+        'id': 'worker_4',
+        'name': 'Ramesh Yadav',
+        'phone': '+919844556677',
+        'assigned_site_id': 'site_1',
+        'assigned_task': 'Column Rebar Bending',
+        'skill_category': 'bar_bender',
+        'wage_rate': 800.0,
+        'standard_working_hours': 8.0,
+        'has_smartphone': 0, // No smartphone, uses supervisor-assisted attendance
+        'photo_url': null,
+      },
+      {
+        'id': 'worker_5',
+        'name': 'Dinesh Patil',
+        'phone': '+919855667788',
+        'assigned_site_id': 'site_1',
+        'assigned_task': 'Centering & Formwork Scaffolding',
+        'skill_category': 'carpenter',
+        'wage_rate': 850.0,
+        'standard_working_hours': 8.0,
+        'has_smartphone': 1,
+        'photo_url': 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=200&q=80',
+      },
+      {
+        'id': 'worker_6',
+        'name': 'Anil Gaikwad',
+        'phone': '+919866778899',
+        'assigned_site_id': 'site_2',
+        'assigned_task': 'Structural Concrete Piling',
+        'skill_category': 'mistri',
+        'wage_rate': 950.0,
+        'standard_working_hours': 8.0,
+        'has_smartphone': 1,
+        'photo_url': null,
+      },
+      {
+        'id': 'worker_7',
+        'name': 'Prakash Shinde',
+        'phone': '+919877889900',
+        'assigned_site_id': 'site_2',
+        'assigned_task': 'Site Excavation & Soil Clearing',
+        'skill_category': 'helper',
+        'wage_rate': 600.0,
+        'standard_working_hours': 8.0,
+        'has_smartphone': 1,
+        'photo_url': null,
+      },
+    ];
+
+    for (final w in workers) {
+      await db.insert('worker_profiles', w, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+
+    // Seed Attendance records for today (showing Geofencing & Verification)
+    final attendances = [
+      {
+        'id': 'att_1',
+        'worker_id': 'worker_1',
+        'worker_name': 'Rajesh Sharma',
+        'site_id': 'site_1',
+        'date': now,
+        'check_in_time': '09:00 AM',
+        'check_out_time': '06:00 PM',
+        'break_duration_minutes': 60,
+        'net_working_hours': 8.0,
+        'overtime_hours': 1.0,
+        'status': 'Present',
+        'verification_method': 'gps_geofence',
+        'geofence_distance_metres': 18.0,
+        'photo_url': null,
+        'supervisor_notes': 'GPS verified inside 100m geofence. Completed 8 hours.',
+        'synced': 1,
+      },
+      {
+        'id': 'att_2',
+        'worker_id': 'worker_2',
+        'worker_name': 'Sunil Verma',
+        'site_id': 'site_1',
+        'date': now,
+        'check_in_time': '09:12 AM',
+        'check_out_time': null,
+        'break_duration_minutes': 60,
+        'net_working_hours': 7.8,
+        'overtime_hours': 0.0,
+        'status': 'Present',
+        'verification_method': 'gps_geofence',
+        'geofence_distance_metres': 24.0,
+        'photo_url': null,
+        'supervisor_notes': 'GPS location verified at 09:12 AM. Working on floor 1.',
+        'synced': 1,
+      },
+      {
+        'id': 'att_3',
+        'worker_id': 'worker_3',
+        'worker_name': 'Manoj Kumar',
+        'site_id': 'site_1',
+        'date': now,
+        'check_in_time': '08:55 AM',
+        'check_out_time': null,
+        'break_duration_minutes': 60,
+        'net_working_hours': 8.0,
+        'overtime_hours': 0.0,
+        'status': 'Present',
+        'verification_method': 'group_photo_ai',
+        'geofence_distance_metres': 30.0,
+        'photo_url': 'https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?auto=format&fit=crop&w=400&q=80',
+        'supervisor_notes': 'Verified via morning group photo AI face detection.',
+        'synced': 1,
+      },
+      {
+        'id': 'att_4',
+        'worker_id': 'worker_4',
+        'worker_name': 'Ramesh Yadav',
+        'site_id': 'site_1',
+        'date': now,
+        'check_in_time': '09:00 AM',
+        'check_out_time': null,
+        'break_duration_minutes': 60,
+        'net_working_hours': 8.0,
+        'overtime_hours': 0.0,
+        'status': 'Present',
+        'verification_method': 'supervisor_assisted',
+        'geofence_distance_metres': 0.0,
+        'photo_url': null,
+        'supervisor_notes': 'Supervisor assisted check-in (no smartphone feature phone user).',
+        'synced': 1,
+      },
+    ];
+
+    for (final att in attendances) {
+      await db.insert('worker_attendance_records', att, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+  }
+
+  Future<void> _seedWaterTankerAndAlerts(Database db) async {
+    final now = DateTime.now().toIso8601String().split('T')[0];
+
+    // Seed Water Tanker delivery illustrating the user-specified water tanker loss scenario
+    await db.insert('water_tanker_deliveries', {
+      'id': 'tanker_1',
+      'site_id': 'site_1',
+      'supplier_name': 'Om Sai Water Suppliers (Pimpri-Chinchwad)',
+      'vehicle_number': 'MH-14-BW-4521',
+      'expected_quantity_litres': 10000.0,
+      'confirmed_quantity_litres': 7500.0,
+      'discrepancy_litres': 2500.0,
+      'delivery_time': '10:45 AM',
+      'route_deviation_detected': 1,
+      'status': 'Potential Discrepancy',
+      'supervisor_notes': 'Driver GPS showed a 22-minute stop 1.4km away near Highway Chowk. Tanker delivered only 7,500L out of 10,000L ordered.',
+      'created_at': now,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+    // Seed Discrepancy Alert for the tanker loss
+    await db.insert('material_reconciliation_alerts', {
+      'id': 'mra_1',
+      'site_id': 'site_1',
+      'item': 'water_tanker',
+      'alert_type': 'tanker_discrepancy',
+      'title': 'Water Delivery Discrepancy Detected',
+      'description': 'Expected quantity: 10,000 litres. Confirmed quantity: 7,500 litres. Difference: 2,500 litres. Driver stop deviation detected outside site. Please verify the delivery record with supplier Om Sai Water.',
+      'severity': 'high',
+      'status': 'Requires Verification',
+      'created_at': now,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+    // Seed Cement Consumption Discrepancy Alert
+    await db.insert('material_reconciliation_alerts', {
+      'id': 'mra_2',
+      'site_id': 'site_1',
+      'item': 'cement',
+      'alert_type': 'excess_consumption',
+      'title': 'Cement Consumption Anomaly (Slab Casting)',
+      'description': 'Recorded cement usage for 1st Floor Slab is 14% higher than theoretical CPWD mix formula (Expected: 220 bags, Reported: 250 bags). Check for batch wastage or inventory leakage.',
+      'severity': 'medium',
+      'status': 'Requires Verification',
+      'created_at': now,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> _seedWorkDoneToday(Database db) async {
+    final now = DateTime.now().toIso8601String().split('T')[0];
+
+    final initialLogs = [
+      {
+        'id': 'wdt_1',
+        'site_id': 'site_1',
+        'date': now,
+        'time': '10:30 AM',
+        'image_url': 'https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?auto=format&fit=crop&w=600&q=80',
+        'activity': '1st Floor Slab Rebar Tying & Shuttering',
+        'completion_percent': 65,
+        'visible_materials': '["Fe550 TMT Steel", "Cover Blocks 20mm", "Plywood Shuttering", "M25 Concrete Bed"]',
+        'quality_score': 'Excellent (94%)',
+        'simple_summary': 'Top slab reinforcement tied with 135-degree seismic hooks. Props leveled and ready for casting.',
+        'supervisor_notes': 'Verified by Supervisor Ramesh. Inspection passed.',
+        'verified': 1,
+        'created_at': now,
+      },
+      {
+        'id': 'wdt_2',
+        'site_id': 'site_1',
+        'date': now,
+        'time': '02:15 PM',
+        'image_url': 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=600&q=80',
+        'activity': 'Outer Perimeter Red Brick Masonry',
+        'completion_percent': 48,
+        'visible_materials': '["Red Clay Bricks", "1:6 Cement Mortar", "Plumb Line String"]',
+        'quality_score': 'Good (88%)',
+        'simple_summary': '9-inch external brick wall reached window sill height (3.5 ft). Mortar joints uniform at 10mm.',
+        'supervisor_notes': 'Mortar consistency checked. Curing scheduled for tomorrow morning.',
+        'verified': 1,
+        'created_at': now,
+      },
+    ];
+
+    for (final log in initialLogs) {
+      await db.insert('work_done_today', log, conflictAlgorithm: ConflictAlgorithm.replace);
     }
   }
 

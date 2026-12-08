@@ -56,10 +56,61 @@ def test_site_switch_and_fetch():
     print("Test 7 Fetch drawing:", res2["actions"])
     assert any(a["type"] == "fetch" and a["what"] == "drawing" for a in res2["actions"])
 
+def test_water_tanker_and_new_features():
+    from main import evaluate_tanker_discrepancy, process_bill_ocr, evaluate_group_photo_attendance, TankerDiscrepancyRequest, BillOcrRequest, GroupPhotoAttendanceRequest
+
+    # Test Water Tanker Discrepancy
+    req = TankerDiscrepancyRequest(
+        supplier_name="Om Sai Water Suppliers",
+        vehicle_number="MH-14-BW-4521",
+        expected_litres=10000.0,
+        confirmed_litres=7500.0,
+        driver_gps_deviated=True
+    )
+    res = evaluate_tanker_discrepancy(req)
+    print("Test 8 Water Tanker:", res)
+    assert res["discrepancy_litres"] == 2500.0
+    assert "discrepancy detected" in res["polite_alert_message"]
+
+    # Test Bill OCR
+    ocr_res = process_bill_ocr(BillOcrRequest())
+    print("Test 9 Bill OCR:", ocr_res)
+    assert ocr_res["invoice_number"] == "TAX-UT-2026/092"
+    assert len(ocr_res["items"]) > 0
+
+    # Test Group Photo Attendance
+    photo_res = evaluate_group_photo_attendance(GroupPhotoAttendanceRequest(photo_url="https://img.jpg", site_id="site_1"))
+    print("Test 10 Group Photo Attendance:", photo_res)
+    assert photo_res["detected_count"] == 5
+
+def test_tender_and_supplier_features():
+    from main import get_tender_guide
+
+    # Test Tender Intent Extraction
+    text1 = "How do I pass this construction tender and contract procedure?"
+    res1 = HinglishIntentExtractor.extract_actions(text1)
+    print("Test 11 Tender Extraction:", res1["actions"])
+    assert any(a["type"] == "tender_procedures" for a in res1["actions"])
+
+    # Test Tender Guide API Endpoint
+    guide = get_tender_guide(budget=6500000.0)
+    print("Test 12 Tender Guide API:", guide["tender_title"], f"Steps: {len(guide['steps'])}")
+    assert len(guide["steps"]) == 6
+    assert guide["emd_amount"] == 130000.0  # 2% of 6.5M
+    assert guide["security_deposit_pbg"] == 325000.0  # 5% of 6.5M
+
+    # Test Cheapest Supplier Intent
+    text2 = "Where can we purchase cement at the cheapest price in Wakad?"
+    res2 = HinglishIntentExtractor.extract_actions(text2)
+    print("Test 13 Cheapest Supplier:", res2["actions"])
+    assert any(a["type"] == "compare_suppliers" for a in res2["actions"])
+
 if __name__ == "__main__":
     print("Running extractor tests...")
     test_multiaction_extraction()
     test_progress_and_subcontractor()
     test_payments_and_requirements()
     test_site_switch_and_fetch()
-    print("\nALL AI EXTRACTOR TESTS PASSED SUCCESSFULLY! ✅")
+    test_water_tanker_and_new_features()
+    test_tender_and_supplier_features()
+    print("\nALL AI EXTRACTOR & ADVANCED MODULE TESTS PASSED SUCCESSFULLY! ✅")

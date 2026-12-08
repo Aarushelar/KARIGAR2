@@ -1169,3 +1169,491 @@ class SiteTaskModel {
     );
   }
 }
+
+// ----------------------------------------------------
+// AI LABOUR ATTENDANCE (GPS, GEOFENCING & GROUP PHOTO)
+// ----------------------------------------------------
+
+class WorkerProfileModel {
+  final String id;
+  final String name;
+  final String phone;
+  final String assignedSiteId;
+  final String assignedTask;
+  final String skillCategory; // mistri, helper, mason, carpenter, electrician, plumber
+  final double wageRate;
+  final double standardWorkingHours; // default 8.0
+  final bool hasSmartphone;
+  final String? photoUrl;
+
+  WorkerProfileModel({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.assignedSiteId,
+    required this.assignedTask,
+    required this.skillCategory,
+    this.wageRate = 600.0,
+    this.standardWorkingHours = 8.0,
+    this.hasSmartphone = true,
+    this.photoUrl,
+  });
+
+  factory WorkerProfileModel.fromMap(Map<String, dynamic> map) {
+    return WorkerProfileModel(
+      id: map['id'] ?? '',
+      name: map['name'] ?? '',
+      phone: map['phone'] ?? '',
+      assignedSiteId: map['assigned_site_id'] ?? '',
+      assignedTask: map['assigned_task'] ?? 'General Work',
+      skillCategory: map['skill_category'] ?? 'helper',
+      wageRate: (map['wage_rate'] as num?)?.toDouble() ?? 600.0,
+      standardWorkingHours: (map['standard_working_hours'] as num?)?.toDouble() ?? 8.0,
+      hasSmartphone: map['has_smartphone'] == 1 || map['has_smartphone'] == true,
+      photoUrl: map['photo_url'],
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'name': name,
+      'phone': phone,
+      'assigned_site_id': assignedSiteId,
+      'assigned_task': assignedTask,
+      'skill_category': skillCategory,
+      'wage_rate': wageRate,
+      'standard_working_hours': standardWorkingHours,
+      'has_smartphone': hasSmartphone ? 1 : 0,
+      'photo_url': photoUrl,
+    };
+  }
+}
+
+class WorkerAttendanceRecordModel {
+  final String id;
+  final String workerId;
+  final String workerName;
+  final String siteId;
+  final String date;
+  final String checkInTime; // e.g. "09:00 AM"
+  final String? checkOutTime; // e.g. "06:00 PM"
+  final int breakDurationMinutes; // e.g. 60
+  final double netWorkingHours; // e.g. 8.0
+  final double overtimeHours; // e.g. 1.0
+  final String status; // Location Verified — Pending Check-in, Present, Half Day, Absent
+  final String verificationMethod; // gps_geofence, supervisor_assisted, group_photo_ai
+  final double geofenceDistanceMetres;
+  final String? photoUrl;
+  final String supervisorNotes;
+  final bool synced;
+
+  WorkerAttendanceRecordModel({
+    required this.id,
+    required this.workerId,
+    required this.workerName,
+    required this.siteId,
+    required this.date,
+    required this.checkInTime,
+    this.checkOutTime,
+    this.breakDurationMinutes = 60,
+    this.netWorkingHours = 8.0,
+    this.overtimeHours = 0.0,
+    this.status = 'Present',
+    this.verificationMethod = 'gps_geofence',
+    this.geofenceDistanceMetres = 25.0,
+    this.photoUrl,
+    this.supervisorNotes = 'Location verified within geofence',
+    this.synced = false,
+  });
+
+  factory WorkerAttendanceRecordModel.fromMap(Map<String, dynamic> map) {
+    return WorkerAttendanceRecordModel(
+      id: map['id'] ?? '',
+      workerId: map['worker_id'] ?? '',
+      workerName: map['worker_name'] ?? '',
+      siteId: map['site_id'] ?? '',
+      date: map['date'] ?? '',
+      checkInTime: map['check_in_time'] ?? '09:00 AM',
+      checkOutTime: map['check_out_time'],
+      breakDurationMinutes: (map['break_duration_minutes'] as num?)?.toInt() ?? 60,
+      netWorkingHours: (map['net_working_hours'] as num?)?.toDouble() ?? 8.0,
+      overtimeHours: (map['overtime_hours'] as num?)?.toDouble() ?? 0.0,
+      status: map['status'] ?? 'Present',
+      verificationMethod: map['verification_method'] ?? 'gps_geofence',
+      geofenceDistanceMetres: (map['geofence_distance_metres'] as num?)?.toDouble() ?? 25.0,
+      photoUrl: map['photo_url'],
+      supervisorNotes: map['supervisor_notes'] ?? '',
+      synced: map['synced'] == 1 || map['synced'] == true,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'worker_id': workerId,
+      'worker_name': workerName,
+      'site_id': siteId,
+      'date': date,
+      'check_in_time': checkInTime,
+      'check_out_time': checkOutTime,
+      'break_duration_minutes': breakDurationMinutes,
+      'net_working_hours': netWorkingHours,
+      'overtime_hours': overtimeHours,
+      'status': status,
+      'verification_method': verificationMethod,
+      'geofence_distance_metres': geofenceDistanceMetres,
+      'photo_url': photoUrl,
+      'supervisor_notes': supervisorNotes,
+      'synced': synced ? 1 : 0,
+    };
+  }
+}
+
+// ----------------------------------------------------
+// MATERIAL THEFT, MISUSE & WATER TANKER ANOMALY
+// ----------------------------------------------------
+
+class WaterTankerDeliveryModel {
+  final String id;
+  final String siteId;
+  final String supplierName;
+  final String vehicleNumber;
+  final double expectedQuantityLitres;
+  final double confirmedQuantityLitres;
+  final double discrepancyLitres;
+  final String deliveryTime;
+  final bool routeDeviationDetected;
+  final String status; // Potential Discrepancy, Verified, Resolved
+  final String supervisorNotes;
+  final String createdAt;
+
+  WaterTankerDeliveryModel({
+    required this.id,
+    required this.siteId,
+    required this.supplierName,
+    required this.vehicleNumber,
+    required this.expectedQuantityLitres,
+    required this.confirmedQuantityLitres,
+    required this.discrepancyLitres,
+    required this.deliveryTime,
+    this.routeDeviationDetected = false,
+    this.status = 'Potential Discrepancy',
+    this.supervisorNotes = '',
+    required this.createdAt,
+  });
+
+  factory WaterTankerDeliveryModel.fromMap(Map<String, dynamic> map) {
+    return WaterTankerDeliveryModel(
+      id: map['id'] ?? '',
+      siteId: map['site_id'] ?? '',
+      supplierName: map['supplier_name'] ?? 'Om Sai Water Suppliers',
+      vehicleNumber: map['vehicle_number'] ?? 'MH-14-BW-4521',
+      expectedQuantityLitres: (map['expected_quantity_litres'] as num?)?.toDouble() ?? 10000.0,
+      confirmedQuantityLitres: (map['confirmed_quantity_litres'] as num?)?.toDouble() ?? 7500.0,
+      discrepancyLitres: (map['discrepancy_litres'] as num?)?.toDouble() ?? 2500.0,
+      deliveryTime: map['delivery_time'] ?? '11:30 AM',
+      routeDeviationDetected: map['route_deviation_detected'] == 1 || map['route_deviation_detected'] == true,
+      status: map['status'] ?? 'Potential Discrepancy',
+      supervisorNotes: map['supervisor_notes'] ?? '',
+      createdAt: map['created_at'] ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'site_id': siteId,
+      'supplier_name': supplierName,
+      'vehicle_number': vehicleNumber,
+      'expected_quantity_litres': expectedQuantityLitres,
+      'confirmed_quantity_litres': confirmedQuantityLitres,
+      'discrepancy_litres': discrepancyLitres,
+      'delivery_time': deliveryTime,
+      'route_deviation_detected': routeDeviationDetected ? 1 : 0,
+      'status': status,
+      'supervisor_notes': supervisorNotes,
+      'created_at': createdAt,
+    };
+  }
+}
+
+class MaterialReconciliationAlertModel {
+  final String id;
+  final String siteId;
+  final String item;
+  final String alertType; // tanker_discrepancy, excess_consumption, route_deviation, price_anomaly, duplicate_entry
+  final String title;
+  final String description;
+  final String severity; // low, medium, high, critical
+  final String status; // Requires Verification, Investigating, Resolved
+  final String createdAt;
+
+  MaterialReconciliationAlertModel({
+    required this.id,
+    required this.siteId,
+    required this.item,
+    required this.alertType,
+    required this.title,
+    required this.description,
+    this.severity = 'high',
+    this.status = 'Requires Verification',
+    required this.createdAt,
+  });
+
+  factory MaterialReconciliationAlertModel.fromMap(Map<String, dynamic> map) {
+    return MaterialReconciliationAlertModel(
+      id: map['id'] ?? '',
+      siteId: map['site_id'] ?? '',
+      item: map['item'] ?? '',
+      alertType: map['alert_type'] ?? 'tanker_discrepancy',
+      title: map['title'] ?? '',
+      description: map['description'] ?? '',
+      severity: map['severity'] ?? 'high',
+      status: map['status'] ?? 'Requires Verification',
+      createdAt: map['created_at'] ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'site_id': siteId,
+      'item': item,
+      'alert_type': alertType,
+      'title': title,
+      'description': description,
+      'severity': severity,
+      'status': status,
+      'created_at': createdAt,
+    };
+  }
+}
+
+// ----------------------------------------------------
+// SUPPLIER PRICE COMPARISON (CHEAPEST STORE LOCATOR)
+// ----------------------------------------------------
+
+class SupplierQuoteModel {
+  final String storeName;
+  final String location;
+  final String item;
+  final double pricePerUnit;
+  final String unit;
+  final bool isCheapest;
+  final double savingsPercent;
+  final String phone;
+  final double distanceKm;
+  final double rating;
+
+  SupplierQuoteModel({
+    required this.storeName,
+    required this.location,
+    required this.item,
+    required this.pricePerUnit,
+    required this.unit,
+    this.isCheapest = false,
+    this.savingsPercent = 0.0,
+    required this.phone,
+    required this.distanceKm,
+    this.rating = 4.8,
+  });
+}
+
+// ----------------------------------------------------
+// BILL / CHALLAN SLIP OCR EXTRACTION
+// ----------------------------------------------------
+
+class BillExtractionItem {
+  final String item;
+  final double quantity;
+  final String unit;
+  final double unitPrice;
+  final double totalPrice;
+
+  BillExtractionItem({
+    required this.item,
+    required this.quantity,
+    required this.unit,
+    required this.unitPrice,
+    required this.totalPrice,
+  });
+
+  Map<String, dynamic> toMap() => {
+    'item': item,
+    'quantity': quantity,
+    'unit': unit,
+    'unit_price': unitPrice,
+    'total_price': totalPrice,
+  };
+}
+
+class BillExtractionModel {
+  final String invoiceNumber;
+  final String supplierName;
+  final String date;
+  final List<BillExtractionItem> items;
+  final double subtotal;
+  final double taxAmount;
+  final double totalAmount;
+  final double confidence;
+  final String? billImageUrl;
+
+  BillExtractionModel({
+    required this.invoiceNumber,
+    required this.supplierName,
+    required this.date,
+    required this.items,
+    required this.subtotal,
+    required this.taxAmount,
+    required this.totalAmount,
+    this.confidence = 0.96,
+    this.billImageUrl,
+  });
+}
+
+// ----------------------------------------------------
+// WORK DONE TODAY (AUTOMATIC SITE PHOTO & DAILY LOG)
+// ----------------------------------------------------
+
+class WorkDoneTodayModel {
+  final String id;
+  final String siteId;
+  final String date;
+  final String time;
+  final String imageUrl;
+  final String activity;
+  final int completionPercent;
+  final List<String> visibleMaterials;
+  final String qualityScore; // e.g. "Excellent (95%)", "Good (88%)"
+  final String simpleSummary;
+  final String supervisorNotes;
+  final bool verified;
+  final String createdAt;
+
+  WorkDoneTodayModel({
+    required this.id,
+    required this.siteId,
+    required this.date,
+    required this.time,
+    required this.imageUrl,
+    required this.activity,
+    required this.completionPercent,
+    required this.visibleMaterials,
+    this.qualityScore = 'Good (88%)',
+    required this.simpleSummary,
+    this.supervisorNotes = '',
+    this.verified = true,
+    required this.createdAt,
+  });
+
+  factory WorkDoneTodayModel.fromMap(Map<String, dynamic> map) {
+    List<String> mats = [];
+    if (map['visible_materials'] != null) {
+      if (map['visible_materials'] is String) {
+        try {
+          mats = List<String>.from(jsonDecode(map['visible_materials']));
+        } catch (_) {
+          mats = map['visible_materials'].toString().split(',');
+        }
+      } else if (map['visible_materials'] is List) {
+        mats = List<String>.from(map['visible_materials']);
+      }
+    }
+
+    return WorkDoneTodayModel(
+      id: map['id'] ?? '',
+      siteId: map['site_id'] ?? '',
+      date: map['date'] ?? '',
+      time: map['time'] ?? '10:00 AM',
+      imageUrl: map['image_url'] ?? '',
+      activity: map['activity'] ?? 'Site Construction Work',
+      completionPercent: (map['completion_percent'] as num?)?.toInt() ?? 50,
+      visibleMaterials: mats,
+      qualityScore: map['quality_score'] ?? 'Good (88%)',
+      simpleSummary: map['simple_summary'] ?? 'Work progressing normally on site.',
+      supervisorNotes: map['supervisor_notes'] ?? '',
+      verified: map['verified'] == 1 || map['verified'] == true,
+      createdAt: map['created_at'] ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'site_id': siteId,
+      'date': date,
+      'time': time,
+      'image_url': imageUrl,
+      'activity': activity,
+      'completion_percent': completionPercent,
+      'visible_materials': jsonEncode(visibleMaterials),
+      'quality_score': qualityScore,
+      'simple_summary': simpleSummary,
+      'supervisor_notes': supervisorNotes,
+      'verified': verified ? 1 : 0,
+      'created_at': createdAt,
+    };
+  }
+}
+
+// ----------------------------------------------------
+// TENDER PASSING & CONSTRUCTION CONTRACT PROCEDURES
+// ----------------------------------------------------
+
+class TenderProcedureStepModel {
+  final int stepNumber;
+  final String title;
+  final String phase; // Bidding, Award, Mobilization, Billing, Handover
+  final String description;
+  final List<String> requiredDocuments;
+  final List<String> keyActionItems;
+  final bool isCompleted;
+  final String tipsToPass;
+
+  TenderProcedureStepModel({
+    required this.stepNumber,
+    required this.title,
+    required this.phase,
+    required this.description,
+    required this.requiredDocuments,
+    required this.keyActionItems,
+    this.isCompleted = false,
+    required this.tipsToPass,
+  });
+
+  Map<String, dynamic> toMap() => {
+    'step_number': stepNumber,
+    'title': title,
+    'phase': phase,
+    'description': description,
+    'required_documents': requiredDocuments,
+    'key_action_items': keyActionItems,
+    'is_completed': isCompleted,
+    'tips_to_pass': tipsToPass,
+  };
+}
+
+class ConstructionTenderGuideModel {
+  final String tenderTitle;
+  final String authority; // CPWD, State PWD, ZP, Municipal, Private Client
+  final double estimatedCost;
+  final double emdAmount; // Earnest Money Deposit (usually 1-2%)
+  final double securityDeposit; // Performance Guarantee / PBG (3-5%)
+  final String submissionDeadline;
+  final List<TenderProcedureStepModel> steps;
+  final String overallPassingStrategy;
+
+  ConstructionTenderGuideModel({
+    required this.tenderTitle,
+    required this.authority,
+    required this.estimatedCost,
+    required this.emdAmount,
+    required this.securityDeposit,
+    required this.submissionDeadline,
+    required this.steps,
+    required this.overallPassingStrategy,
+  });
+}
+
+
